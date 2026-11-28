@@ -41,7 +41,7 @@ def main()-> None:
         "--limit",type=int,default=search_utils.DEFAULT_SEARCH_LIMIT,help="How many results to show"
     )
     rrf_parser.add_argument(
-        "--enhance",type=str, choices=["spell"],help="Query enhancement method"
+        "--enhance",type=str, choices=["spell","rewrite", "expand"],help="Query enhancement method"
     )
     args = parser.parse_args()
 
