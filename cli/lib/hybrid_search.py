@@ -3,11 +3,13 @@ from typing import TypedDict, Literal
 from .keyword_search import InvertedIndex
 from .semantic_search import ChunkedSemanticSearch
 from .query_enhancement import enhance_query
+from .reranking import rerank
 from .search_utils import (SearchResult,
                            DEFAULT_ALPHA,
                            DEFAULT_SEARCH_LIMIT,
                            INDEX_PATH,
                            RRF_K,
+                           SEARCH_MULTIPLIER,
                            format_search_result,
                            load_movies,
 )
@@ -33,7 +35,8 @@ class RRFScoreData(TypedDict):
 class RRFSearchCommandResult(TypedDict):
     original_query: str
     enhanced_query: str
-    enhance_method: Literal["spell"] | None
+    enhance_method: Literal["spell","rewrite","expand"] | None
+    rerank_method:Literal["individual"] |None
     query: str
     k: int
     results: list[SearchResult]
@@ -201,7 +204,11 @@ def weighted_search_cmd(query:str,alpha:float = DEFAULT_ALPHA, limit:int = DEFAU
         "results":results
     }
 
-def rrf_search_command(query:str, k:int = RRF_K, enhance:str|None = None, limit:int = DEFAULT_SEARCH_LIMIT) -> RRFSearchCommandResult:
+def rrf_search_command(query:str, 
+                        k:int = RRF_K, 
+                        enhance: Literal["spell", "expand", "rewrite"] | None = None,
+                        rerank_method: Literal["individual"] |None = None, 
+                        limit:int = DEFAULT_SEARCH_LIMIT) -> RRFSearchCommandResult:
     movies = load_movies()
     searcher = HybridSearch(movies)
     original_query = query
@@ -209,13 +216,18 @@ def rrf_search_command(query:str, k:int = RRF_K, enhance:str|None = None, limit:
     if enhance:
         enhanced_query = enhance_query(query, method=enhance)
         query = enhanced_query
-    search_limit = limit
+    search_limit = limit*SEARCH_MULTIPLIER if rerank else limit
     results = searcher.rrf_search(query, k, search_limit)
+    reranked = False
+    if rerank_method:
+        results = rerank(query, results, method = rerank_method, limit = limit)
     return {
         "original_query":original_query,
         "enhanced_query":enhanced_query,
         "enhance_method":enhance,
         "query":query,
         "k":k,
+        "rerank_method":rerank_method,
+        "reranked":reranked,
         "results":results
         }
