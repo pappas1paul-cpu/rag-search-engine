@@ -44,7 +44,7 @@ def main()-> None:
         "--enhance",type=str, choices=["spell","rewrite", "expand"],help="Query enhancement method"
     )
     rrf_parser.add_argument(
-        "--rerank-method", type=str,choices=["individual"], help="Result reranking method"
+        "--rerank-method", type=str,choices=["individual","batch","cross_encoder"], help="Result reranking method"
     )
     args = parser.parse_args()
 
@@ -91,6 +91,11 @@ def main()-> None:
                 print(f"{i}. {res['title']}")
                 if "individual_score" in res:
                     print(f"   Re-rank Score: {res.get('individual_score', 0):.3f}/10")
+                if "batch_rank" in res:
+                    print(f"   Re-rank Rank: {res.get('batch_rank', 0)}")
+                if "crossencoder_score" in res:
+                    print(f"   Cross Encoder Score: {res.get('crossencoder_score', 0):.3f}"
+                    )
                 print(f"   RRF Score: {res.get('score', 0):.3f}")
                 metadata = res.get("metadata", {})
                 ranks = []

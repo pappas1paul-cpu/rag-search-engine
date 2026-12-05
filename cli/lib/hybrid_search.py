@@ -36,7 +36,7 @@ class RRFSearchCommandResult(TypedDict):
     original_query: str
     enhanced_query: str
     enhance_method: Literal["spell","rewrite","expand"] | None
-    rerank_method:Literal["individual"] |None
+    rerank_method:Literal["individual","batch","cross_encoder"] |None
     query: str
     k: int
     results: list[SearchResult]
@@ -207,7 +207,7 @@ def weighted_search_cmd(query:str,alpha:float = DEFAULT_ALPHA, limit:int = DEFAU
 def rrf_search_command(query:str, 
                         k:int = RRF_K, 
                         enhance: Literal["spell", "expand", "rewrite"] | None = None,
-                        rerank_method: Literal["individual"] |None = None, 
+                        rerank_method: Literal["individual","batch","cross_encoder"] |None = None, 
                         limit:int = DEFAULT_SEARCH_LIMIT) -> RRFSearchCommandResult:
     movies = load_movies()
     searcher = HybridSearch(movies)

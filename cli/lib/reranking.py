@@ -1,12 +1,16 @@
 import os
+import json
 from time import sleep
 from dotenv import load_dotenv
 from typing import Literal, NotRequired
 from openai import OpenAI
+from sentence_transformers import CrossEncoder
 from .search_utils import SearchResult
 
 class RerankedSearchResult(SearchResult,total = False):
     individual_score: NotRequired[int]
+    batch_rank: NotRequired[int]
+    crossencoder_score: NotRequired[int]
 
 load_dotenv()
 api_key = os.getenv("OPENROUTER_API_KEY")
@@ -14,6 +18,26 @@ if not api_key:
     raise RuntimeError("OPENROUTER_API_KEY environment variable not set")
 client= OpenAI(base_url = "https://openrouter.ai/api/v1", api_key=api_key)
 model = "openrouter/free"
+cross_encoder = CrossEncoder("cross-encoder/ms-marco-TinyBERT-L2-v2")
+
+def rerank_cross_encoder(query:str,
+        documents:list[SearchResult],
+        limit: int = 5) -> list[RerankedSearchResult]:
+    pairs: list[list[str]] = []
+    reranked_documents: list[RerankedSearchResult] = [
+        RerankedSearchResult(**doc) for doc in documents
+    ]
+    for doc in reranked_documents:
+        pairs.append([query, f"{doc.get('title', '')} - {doc.get('document', '')}"])
+
+    scores = cross_encoder.predict(pairs)
+
+    for doc, score in zip(reranked_documents, scores):
+        doc["crossencoder_score"] = float(score)
+
+    reranked_documents.sort(key=lambda x: float(x["crossencoder_score"]), reverse=True)
+    return reranked_documents[:limit]
+    
 
 def llm_rerank_individual(
         query:str,
@@ -47,13 +71,60 @@ def llm_rerank_individual(
     scored_docs.sort(key=lambda x:x["individual_score"],reverse=True)
     return scored_docs[:limit]
 
+def llm_rerank_batch( query:str,
+    documents:list[SearchResult],
+    limit: int = 5) -> list[RerankedSearchResult]:
+    doc_map: dict[int, SearchResult] = {}
+    doc_list:list[str] = []
+    for doc in documents:
+        doc_id = doc["id"]
+        doc_map[doc_id] = doc
+        doc_list.append(
+            f"{doc_id}: {doc.get('title', '')} - {doc.get('document', '')[:200]}"
+        )
+    doc_list_str = "\n".join(doc_list)
+    
+    if not doc_list_str: 
+        return documents
+    prompt = f"""Rank the movies listed below by relevance to the following search query.
+
+    Query: "{query}"
+
+    Movies:
+    {doc_list_str}
+
+    Return the movie IDs in order of relevance, best match first.
+
+    Your response must be a raw JSON array of integers.
+    Do not wrap the JSON in Markdown. Do not use a ```json code block.
+    Do not include any explanatory text.
+
+    For example:
+    [75, 12, 34, 2, 1]
+
+    Ranking:"""
+    response = client.chat.completions.create(
+                model = model, messages = [{"role":"user", "content":prompt}]
+    )
+    parsed_movies_id = json.loads(response.choices[0].message.content or "")
+    reranked: list[RerankedSearchResult] = []
+    for i, doc_id in enumerate(parsed_movies_id, 1):
+        if doc_id in doc_map:
+             reranked.append({**doc_map[doc_id], "batch_rank": i + 1})
+    return reranked[:limit]        
+
 def rerank(
         query:str,
         documents:list[SearchResult],
-        method: Literal["individual"],
+        method: Literal["individual","batch"],
         limit:int = 5) -> list[SearchResult] | list[RerankedSearchResult]:
-    if method == "individual":
-        return llm_rerank_individual(query, documents,limit)
-    else:
-        return documents[:limit]
+    match method:
+        case "individual":
+            return llm_rerank_individual(query, documents,limit)
+        case "batch":
+            return llm_rerank_batch(query, documents,limit)
+        case "cross_encoder":
+            return rerank_cross_encoder(query, documents,limit)
+        case _:
+            return documents[:limit]
     
