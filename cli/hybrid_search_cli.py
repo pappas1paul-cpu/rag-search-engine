@@ -1,6 +1,7 @@
 import argparse
 from lib import hybrid_search
 from lib import search_utils
+from lib import evaluation
 
 def main()-> None:
     parser = argparse.ArgumentParser(description="Hybrid Search CLI")
@@ -45,6 +46,9 @@ def main()-> None:
     )
     rrf_parser.add_argument(
         "--rerank-method", type=str,choices=["individual","batch","cross_encoder"], help="Result reranking method"
+    )
+    rrf_parser.add_argument(
+        "--evaluate", type=bool, help="To rate or not the search results"
     )
     args = parser.parse_args()
 
@@ -107,6 +111,13 @@ def main()-> None:
                     print(f"   {', '.join(ranks)}")
                 print(f"   {res['document'][:100]}...")
                 print()
+            if args.evaluate:
+                print("LLM Evaluation (0-3 relevance scale):")
+
+                llm_scores = evaluation.llm_judge_results(args.query, result["results"])
+
+                for i, (res, score) in enumerate(zip(result["results"], llm_scores), 1):
+                    print(f"{i}. {res['title']}: {score}/3")
         case _:
             parser.print_help()
 
