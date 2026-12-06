@@ -48,7 +48,7 @@ def main()-> None:
         "--rerank-method", type=str,choices=["individual","batch","cross_encoder"], help="Result reranking method"
     )
     rrf_parser.add_argument(
-        "--evaluate", type=bool, help="To rate or not the search results"
+        "--evaluate", action="store_true", help="To rate or not the search results"
     )
     args = parser.parse_args()
 
