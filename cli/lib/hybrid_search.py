@@ -216,7 +216,7 @@ def rrf_search_command(query:str,
     if enhance:
         enhanced_query = enhance_query(query, method=enhance)
         query = enhanced_query
-    search_limit = limit*SEARCH_MULTIPLIER if rerank else limit
+    search_limit = limit*SEARCH_MULTIPLIER if rerank_method else limit
     results = searcher.rrf_search(query, k, search_limit)
     reranked = False
     if rerank_method:
