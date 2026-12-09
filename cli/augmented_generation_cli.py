@@ -1,7 +1,8 @@
 import argparse
 from lib.augmented_generation import (rag_command, 
                                       summarize_command,
-                                      citations_command
+                                      citations_command,
+                                      question_command
                                     )
 
 def main() -> None:
@@ -25,6 +26,12 @@ def main() -> None:
     citations_parser.add_argument("query", type=str,help="Search query")
     citations_parser.add_argument("--limit", default=5,help="Number of result documents")
 
+    question_parser = subparsers.add_parser(
+        "question", help="User question"
+    )
+    question_parser.add_argument("query", type=str,help="User provided question")
+    question_parser.add_argument("--limit", default=5, help="Number of result documents")
+    
     args = parser.parse_args()
 
     match args.command:
@@ -59,6 +66,16 @@ def main() -> None:
                 print(f"  - {document['title']}")
             print()
             print("Citations:")
+            print()
+            print(result["answer"])
+        case "question":
+            query = args.query
+            result = question_command(query)
+            if "error" in result:
+                print(result["error"])
+            print("Search Results:")
+            for document in result["search_results"]:
+                print(f"  - {document['title']}")
             print()
             print(result["answer"])
         case _:

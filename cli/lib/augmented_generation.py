@@ -98,6 +98,31 @@ def generate_answer(search_results, query, limit = 5)->str:
     )
     return (response.choices[0].message.content or "").strip()
 
+def generate_answer_for_question(search_results, query, limit = 5)->str:
+    context = ""
+    for result in search_results[:limit]:
+        context += f"{result['title']}: {result['document']}\n\n"
+    
+    prompt = f"""Answer the user's question based on the provided movies that are available on Webflyx, a streaming service.
+
+    Question: {query}
+
+    Documents:
+    {context}
+
+    Instructions:
+    - Answer questions directly and concisely
+    - Be casual and conversational
+    - Don't be cringe or hype-y
+    - Talk like a normal person would in a chat conversation
+
+    Answer:"""
+
+    response = client.chat.completions.create(
+        model = model, messages = [{"role":"user","content":prompt}]
+        )
+    return (response.choices[0].message.content or "").strip()
+
 def rag(query, limit=DEFAULT_SEARCH_LIMIT):
     movies=load_movies()
     hybrid_search = HybridSearch(movies)
@@ -135,7 +160,7 @@ def summarize(query, limit=DEFAULT_SEARCH_LIMIT):
         "search_results":[],
         "error":"No results found"
         }
-    answer = generate_answer(search_results,query,limit)
+    answer = generate_summary(search_results,query,limit)
     return {
         "query":query,
         "search_results":search_results[:limit],
@@ -158,7 +183,7 @@ def citations(query, limit = DEFAULT_SEARCH_LIMIT):
         "search_results":[],
         "error":"No results found"
         }
-    answer = generate_answer(search_results,query,limit)
+    answer = generate_citations(search_results,query,limit)
     return {
         "query":query,
         "search_results":search_results[:limit],
@@ -167,3 +192,26 @@ def citations(query, limit = DEFAULT_SEARCH_LIMIT):
 
 def citations_command(query):
     return citations(query)
+
+def question(query, limit = DEFAULT_SEARCH_LIMIT):
+    movies=load_movies()
+    hybrid_search = HybridSearch(movies)
+    search_results = hybrid_search.rrf_search(
+        query,k=RRF_K,limit = limit*SEARCH_MULTIPLIER
+        )
+    
+    if not search_results:
+        return {
+        "query":query,
+        "search_results":[],
+        "error":"No results found"
+        }
+    answer = generate_answer_for_question(search_results,query,limit)
+    return {
+        "query":query,
+        "search_results":search_results[:limit],
+        "answer":answer,
+        }
+
+def question_command(query):
+    return question(query)
