@@ -18,6 +18,33 @@ if not api_key:
 client = OpenAI(base_url = "https://openrouter.ai/api/v1", api_key = api_key)
 model = "openrouter/free"
 
+def generate_citations(search_results,query, limit = 5)->str:
+    context = ""
+    for result in search_results[:limit]:
+        context += f"{result['title']}: {result['document']}\n\n"
+    prompt = f"""Answer the query below and give information based on the provided documents.
+
+    The answer should be tailored to users of Webflyx, a movie streaming service.
+    If not enough information is available to provide a good answer, say so, but give the best answer possible while citing the sources available.
+
+    Query: {query}
+
+    Documents:
+    {context}
+
+    Instructions:
+    - Provide a comprehensive answer that addresses the query
+    - Cite sources in the format [1], [2], etc. when referencing information
+    - If sources disagree, mention the different viewpoints
+    - If the answer isn't in the provided documents, say "I don't have enough information"
+    - Be direct and informative
+
+    Answer:"""
+    response = client.chat.completions.create(
+                model = model, messages = [{"role":"user","content":prompt}]
+            )
+    return (response.choices[0].message.content or "").strip()
+
 def generate_summary(search_results, query, limit = 5) ->str:
     context = ""
     for result in search_results[:limit]:
@@ -47,14 +74,22 @@ def generate_answer(search_results, query, limit = 5)->str:
     for result in search_results[:limit]:
         context += f"{result['title']}: {result['document']}\n\n"
     
-    prompt = f"""You are a RAG agent for Webflyx, a movie streaming service.
-    Your task is to provide a natural-language answer to the user's query based on documents retrieved during search.
-    Provide a comprehensive answer that addresses the user's query.
+    prompt = f"""Answer the query below and give information based on the provided documents.
+
+    The answer should be tailored to users of Webflyx, a movie streaming service.
+    If not enough information is available to provide a good answer, say so, but give the best answer possible while citing the sources available.
 
     Query: {query}
 
     Documents:
     {context}
+
+    Instructions:
+    - Provide a comprehensive answer that addresses the query
+    - Cite sources in the format [1], [2], etc. when referencing information
+    - If sources disagree, mention the different viewpoints
+    - If the answer isn't in the provided documents, say "I don't have enough information"
+    - Be direct and informative
 
     Answer:"""
 
@@ -83,6 +118,7 @@ def rag(query, limit=DEFAULT_SEARCH_LIMIT):
         "search_results":search_results[:limit],
         "answer":answer,
     }
+
 def rag_command(query):
     return rag(query)
 
@@ -105,5 +141,29 @@ def summarize(query, limit=DEFAULT_SEARCH_LIMIT):
         "search_results":search_results[:limit],
         "answer":answer,
         }
+
 def summarize_command(query):
     return summarize(query)
+
+def citations(query, limit = DEFAULT_SEARCH_LIMIT):
+    movies=load_movies()
+    hybrid_search = HybridSearch(movies)
+    search_results = hybrid_search.rrf_search(
+        query,k=RRF_K,limit = limit*SEARCH_MULTIPLIER
+        )
+    
+    if not search_results:
+        return {
+        "query":query,
+        "search_results":[],
+        "error":"No results found"
+        }
+    answer = generate_answer(search_results,query,limit)
+    return {
+        "query":query,
+        "search_results":search_results[:limit],
+        "answer":answer,
+        }
+
+def citations_command(query):
+    return citations(query)
