@@ -213,28 +213,28 @@ def rrf_search_command(query:str,
     movies = load_movies()
     searcher = HybridSearch(movies)
     original_query = query
-    print("         --- DEBUG ---    ")
-    print()
-    print(f" - original query: {original_query}")
+    #print("         --- DEBUG ---    ")
+    #print()
+    #print(f" - original query: {original_query}")
     enhanced_query = None
     if enhance:
         enhanced_query = enhance_query(query, method=enhance)
         query = enhanced_query
-    print(f"  - enhnanced query: {query}")
+    #print(f"  - enhnanced query: {query}")
     search_limit = limit*SEARCH_MULTIPLIER if rerank_method else limit
     results = searcher.rrf_search(query, k, search_limit)
-    print(" - Results after RRF search:")
-    print()
+    #print(" - Results after RRF search:")
+    #print()
     titles = [title["title"] for title in results]
-    pprint(", ".join(titles))
+    #pprint(", ".join(titles))
     reranked = False
     if rerank_method:
         results = rerank(query, results, method = rerank_method, limit = limit)
         reranked = True
-    print(" - Results after reranking:")
-    print()
+    #print(" - Results after reranking:")
+    #print()
     reranked_titles = [title["title"] for title in results]
-    pprint(", ".join(reranked_titles))
+    #pprint(", ".join(reranked_titles))
     return {
         "original_query":original_query,
         "enhanced_query":enhanced_query,
