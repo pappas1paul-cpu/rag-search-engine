@@ -1,5 +1,5 @@
 import argparse
-from lib.augmented_generation import rag_command
+from lib.augmented_generation import rag_command, summarize_command
 
 
 def main() -> None:
@@ -10,6 +10,13 @@ def main() -> None:
         "rag", help="Perform RAG (search + generate answer)"
     )
     rag_parser.add_argument("query", type=str, help="Search query for RAG")
+
+    sum_parser = subparsers.add_parser(
+        "summarize", help="Summarize search result into a paragraph"
+    )
+    sum_parser.add_argument("query", type=str,help="Search query")
+    sum_parser.add_argument("--limit", default=5,help="Number of documents to summarize")
+
 
     args = parser.parse_args()
 
@@ -24,6 +31,17 @@ def main() -> None:
                 print(f"  - {document['title']}")
             print()
             print("RAG Response")
+            print(result["answer"])
+        case "summarize":
+            query = args.query
+            result = summarize_command(query)
+            if "error" in result:
+                print(result["error"])
+            print("Search Results:")
+            for document in result["search_results"]:
+                print(f"  - {document['title']}")
+            print()
+            print("LLM Summary:")
             print(result["answer"])
         case _:
             parser.print_help()
